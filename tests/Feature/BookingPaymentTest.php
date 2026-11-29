@@ -228,6 +228,35 @@ class BookingPaymentTest extends TestCase
         $this->assertSame(16, strlen(\App\Payments\BookingPayment::dokuPhone('+60 12345678901234567')));
     }
 
+    public function test_outstation_destinations_are_nearest_first(): void
+    {
+        $make = fn (string $name, float $amount) => \App\Models\OutstationDestination::forceCreate(['name' => $name . uniqid(), 'state' => 'A' . $name, 'amount' => $amount, 'unit' => 'One Time', 'is_active' => 1]);
+        $far = $make('ZZ Aaa far ', 99001);
+        $near = $make('ZZ Zzz near ', 99000);
+
+        $ids = \App\Services\BookingQuote::destinations()->pluck('id');
+        $this->assertLessThan($ids->search($far->id), $ids->search($near->id), 'cheaper (nearer) first, whatever the name or state');
+    }
+
+    public function test_extras_are_tick_only_without_prices(): void
+    {
+        $seat = \App\Models\ChargeType::forceCreate(['name' => 'ZZ Baby Seat ' . uniqid(), 'amount' => 7.5, 'unit' => '/ Day', 'max' => 3, 'show_on_frontend' => 1]);
+        $user = $this->customerUser();
+        $this->cartReady($user);
+
+        $this->get(route('cars.cart'))->assertOk()
+            ->assertSee('type="checkbox" name="charges[' . $seat->id . ']" value="1"', false)
+            ->assertDontSee('<select name="charges[' . $seat->id . ']"', false)
+            ->assertDontSee('+RM 7.50');
+
+        // Ticked: one, priced in the summary (3 days x RM 7.50); a sent "3" still counts as one
+        $draft = session('booking');
+        $this->post(route('cars.cart.update'), ['_token' => csrf_token(), 'charges' => [$seat->id => 3]]
+            + \Illuminate\Support\Arr::only($draft, ['pickup_location_id', 'return_location_id', 'pickup_date', 'pickup_time', 'return_date', 'return_time']))
+            ->assertRedirect(route('cars.fillinfo'));
+        $this->get(route('cars.fillinfo'))->assertOk()->assertSee($seat->name)->assertSee('RM 22.50');
+    }
+
     public function test_text_sent_to_doku_has_only_allowed_characters(): void
     {
         $this->assertSame('Car rental, booking RA 3434', \App\Payments\BookingPayment::dokuText('Car rental, booking RA #3434'));

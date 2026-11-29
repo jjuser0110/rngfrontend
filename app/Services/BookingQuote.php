@@ -41,8 +41,9 @@ class BookingQuote
 
     public static function destinations(): Collection
     {
+        // Nearest first: the charge grows with the distance from the branch (cheapest = nearest)
         return OutstationDestination::where('is_active', 1)
-            ->orderBy('state')
+            ->orderBy('amount')
             ->orderBy('name')
             ->get();
     }
@@ -175,8 +176,9 @@ class BookingQuote
             if ($quantity <= 0) {
                 continue;
             }
-            // Driver: a yes/no request saved at RM 0; staff set the days and price in rngcarrental step 3
-            $quantity = $chargeType->max && !$chargeType->isPricedByStaff() ? min($quantity, $chargeType->max) : 1;
+            // Extras are ticked on the website: wanted means one (staff can change the quantity in rngcarrental step 3).
+            // Driver: a yes/no request saved at RM 0; staff set the days and price there too.
+            $quantity = 1;
 
             $amount = match (true) {
                 $chargeType->isPricedByStaff()            => 0.0,

@@ -165,39 +165,19 @@
                                     @foreach ($chargeTypes as $chargeType)
                                         @php
                                             $isCdr = $chargeType->name === \App\Models\ChargeType::CDR;
-                                            $amount = $isCdr ? $cdrRate : $chargeType->amount;
                                             $quantity = (int) ($selectedCharges[$chargeType->id] ?? 0);
                                             $icon = $isCdr ? 'fa-shield-alt' : (str_contains(strtolower($chargeType->name), 'seat') ? 'fa-child' : (str_contains(strtolower($chargeType->name), 'driver') ? 'fa-user-tie' : 'fa-plus-circle'));
-                                            $unitLabel = $chargeType->unit === '/ Day' ? '/ day' : ($chargeType->unit === 'One Time' ? 'one time' : $chargeType->unit);
                                         @endphp
                                         <div class="col-md-4 col-sm-6 col-12">
-                                            @if ($chargeType->max && !$chargeType->isPricedByStaff())
-                                                {{-- Quantity extra (e.g. 2 baby seats) --}}
-                                                <div class="addon-card-label p-3 rounded-2 h-100 d-flex flex-column justify-content-between {{ $quantity > 0 ? 'is-selected' : '' }}">
-                                                    <label class="fw-bold fs-13 mb-2" for="charge_{{ $chargeType->id }}" style="color: #33383c;"><i class="fa {{ $icon }} me-2" style="color: #e9993e;"></i> {{ $chargeType->name }}</label>
-                                                    <div class="d-flex align-items-center justify-content-between gap-2">
-                                                        <span class="fs-12 fw-semibold" style="color: #6c757d;">+RM {{ number_format($amount, 2) }} {{ $unitLabel }}</span>
-                                                        <select name="charges[{{ $chargeType->id }}]" id="charge_{{ $chargeType->id }}" class="form-select form-select-sm w-auto fs-12 charge-quantity" aria-label="{{ $chargeType->name }} quantity">
-                                                            @for ($i = 0; $i <= $chargeType->max; $i++)
-                                                                <option value="{{ $i }}" {{ $quantity === $i ? 'selected' : '' }}>{{ $i === 0 ? 'None' : $i }}</option>
-                                                            @endfor
-                                                        </select>
-                                                    </div>
+                                            {{-- Tick = wanted (one), untick = not wanted. No price here; the summary shows what it adds --}}
+                                            <input type="hidden" name="charges[{{ $chargeType->id }}]" value="0">
+                                            <input class="form-check-input addon-card-input d-none" type="checkbox" name="charges[{{ $chargeType->id }}]" value="1" id="charge_{{ $chargeType->id }}" {{ $quantity > 0 ? 'checked' : '' }}>
+                                            <label class="addon-card-label p-3 rounded-2 h-100 d-flex align-items-center position-relative" for="charge_{{ $chargeType->id }}">
+                                                <div class="d-flex justify-content-between align-items-center gap-2 w-100">
+                                                    <span class="fw-bold fs-13" style="color: #33383c;"><i class="fa {{ $icon }} me-2" style="color: #e9993e;"></i> {{ $chargeType->name }}</span>
+                                                    <span class="custom-check-icon flex-shrink-0"><i class="fa fa-check fs-10"></i></span>
                                                 </div>
-                                            @else
-                                                {{-- Yes / no extra (e.g. CDR) --}}
-                                                <input type="hidden" name="charges[{{ $chargeType->id }}]" value="0">
-                                                <input class="form-check-input addon-card-input d-none" type="checkbox" name="charges[{{ $chargeType->id }}]" value="1" id="charge_{{ $chargeType->id }}" {{ $quantity > 0 ? 'checked' : '' }}>
-                                                <label class="addon-card-label p-3 rounded-2 h-100 d-flex flex-column justify-content-between position-relative" for="charge_{{ $chargeType->id }}">
-                                                    <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
-                                                        <span class="fw-bold fs-13" style="color: #33383c;"><i class="fa {{ $icon }} me-2" style="color: #e9993e;"></i> {{ $chargeType->name }}</span>
-                                                        <span class="custom-check-icon flex-shrink-0"><i class="fa fa-check fs-10"></i></span>
-                                                    </div>
-                                                    @unless ($chargeType->isPricedByStaff())
-                                                        <span class="fs-12 fw-semibold" style="color: #6c757d;">+RM {{ number_format($amount, 2) }} {{ $unitLabel }}</span>
-                                                    @endunless
-                                                </label>
-                                            @endif
+                                            </label>
                                         </div>
                                     @endforeach
                                 </div>
@@ -343,11 +323,6 @@ $(function () {
     $('.location-select').on('change', function () {
         const side = $(this).data('side');
         $('#' + side + '_address_wrapper').prop('hidden', $(this).val() !== '0').find('.address-missing').remove();
-    });
-
-    // Quantity extras: highlight the card when one is chosen
-    $('.charge-quantity').on('change', function () {
-        $(this).closest('.addon-card-label').toggleClass('is-selected', parseInt($(this).val(), 10) > 0);
     });
 
     // Keep drop-off on or after pick-up
